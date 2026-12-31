@@ -1,5 +1,7 @@
 # AI Agent 一键部署指南（AI_DEPLOY.md）
 
+> 从仓库根目录执行 `cd wechat`。下文的 `<PROJECT_ABSOLUTE_PATH>` 使用该目录的绝对路径（运行 `pwd` 获取）。确认目录中同时存在 `project.config.json`、`miniprogram/` 和 `cloudfunctions/`。
+
 本文档面向 AI 编程助手（Claude Code / Cursor / Codex / Antigravity 等）编写，包含完整的结构化部署步骤、CLI 命令模板、人工暂停点与关键避坑项。
 
 ---

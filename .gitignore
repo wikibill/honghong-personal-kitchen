@@ -1,20 +1,18 @@
-# OS
-[Dd]esktop.ini
-Thumbs.db
-$RECYCLE.BIN/
 .DS_Store
-.fseventsd
-.Spotlight-V100
-.TemporaryItems
-.Trashes
-
-# Dependencies
 node_modules/
-npm-debug.log*
-
-# WeChat DevTools local & private secrets
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.jwt-secret
+*.pem
+*.key
+/data/
+/backups/
+/imports/
 project.private.config.json
-miniprogram/config.local.js
-
-# Local generated recipe import packs
-imports/
+config.local.js
