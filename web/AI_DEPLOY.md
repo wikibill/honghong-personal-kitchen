@@ -10,7 +10,7 @@
 2. **严禁不设访问保护直接公网裸奔**：部署前必须询问或为用户生成一个 `FAMILY_INVITE_CODE`（家庭注册邀请码）写入 `.env`，避免陌生人注册。
 3. **严禁覆盖或清空已有 `data/` 目录**：如服务器已存在 `data/kitchen.sqlite` 或 `data/uploads/`，升级部署时必须保留原目录并先做快照备份。
 4. **遇到需用户决定的项要简明确认**：在开始前仅确认 2 件事（若用户已在指令中给出则无需再问）：
-   * 部署目录（推荐 `/opt/HonghongPersonalkitchen-Web`）与是否绑定域名（如有域名则自动配 HTTPS，否则先用 `http://<IP>:3000`）。
+   * 部署目录（推荐 `/opt/honghong-personal-kitchen/web`）与是否绑定域名（如有域名则自动配 HTTPS，否则先用 `http://<IP>:3000`）。
    * 家庭注册邀请码 `FAMILY_INVITE_CODE`（可由 Agent 随机生成并在交付时告知用户）。
 
 ---
@@ -31,24 +31,32 @@ command -v caddy || command -v nginx || echo "NO_PROXY"
 
 决策规则：
 * 若已安装 `docker` 且 `docker compose version` 正常 → **直接走路线 A**。
-* 若未安装 Docker 但已安装 **Node.js >= v22.5** → **走路线 B**（或询问是否安装 Docker）。
+* 若未安装 Docker 但已安装 **Node.js >= v22.13** → **走路线 B**（或询问是否安装 Docker）。
 * 若两者均未安装 → 优先安装 Docker（官方脚本 `curl -fsSL https://get.docker.com | sh`）走路线 A；若服务器内存 < 512MB 或为 LXC 无 Docker 权限，则安装 Node.js 22 LTS 走路线 B。
 
 ---
 
 ## 2. 拉取代码并生成安全配置
 
+先核对是否有旧 Web 服务或现有数据。若来自独立仓库，先按 [迁移指南](MIGRATION.md) 备份并切换。以下默认使用新部署目录。Git 操作在仓库根目录执行，Compose、环境配置和 systemd 均指向 `web/`。
+
 ```bash
-APP_DIR="/opt/HonghongPersonalkitchen-Web"
-sudo mkdir -p "$APP_DIR" && sudo chown -R "$(whoami)":"$(whoami)" "$APP_DIR"
-
-if [ ! -d "$APP_DIR/.git" ]; then
-  git clone https://github.com/wikibill/HonghongPersonalkitchen-Web.git "$APP_DIR"
+set -eu
+REPO_DIR="/opt/honghong-personal-kitchen"
+APP_DIR="$REPO_DIR/web"
+REPO_URL="https://github.com/wikibill/honghong-personal-kitchen.git"
+if [ ! -e "$REPO_DIR" ]; then
+  sudo mkdir "$REPO_DIR"
+  sudo chown "$(id -u):$(id -g)" "$REPO_DIR"
+  git clone "$REPO_URL" "$REPO_DIR"
 else
-  git -C "$APP_DIR" pull --ff-only
+  test -d "$REPO_DIR/.git"
+  test "$(git -C "$REPO_DIR" remote get-url origin)" = "$REPO_URL"
+  test "$(git -C "$REPO_DIR" branch --show-current)" = main
+  git -C "$REPO_DIR" pull --ff-only
 fi
-
 cd "$APP_DIR"
+test -f docker-compose.yml
 mkdir -p data/uploads
 ```
 
@@ -62,7 +70,7 @@ if [ ! -f .env ]; then
   sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SECRET}|" .env
   sed -i "s|^FAMILY_INVITE_CODE=.*|FAMILY_INVITE_CODE=${INVITE_CODE}|" .env
   chmod 600 .env
-  echo "GENERATED_FAMILY_INVITE_CODE=${INVITE_CODE}"
+  # 通过私密渠道交付邀请码，避免写入部署日志
 fi
 ```
 
@@ -73,7 +81,7 @@ fi
 ### 路线 A：Docker Compose 一键部署（推荐）
 
 ```bash
-cd /opt/HonghongPersonalkitchen-Web
+cd /opt/honghong-personal-kitchen/web
 docker compose up -d --build
 ```
 
@@ -81,9 +89,9 @@ docker compose up -d --build
 
 ### 路线 B：裸机 Node.js 22+ + systemd 部署
 
-确认 `node -v` 满足 `>= v22.5.0`（支持内置 `node:sqlite`）：
+确认 `node -v` 满足 `>= v22.13.0`（支持内置 `node:sqlite`）：
 ```bash
-cd /opt/HonghongPersonalkitchen-Web
+cd /opt/honghong-personal-kitchen/web
 bash deploy/install-linux.sh --mode systemd
 ```
 
@@ -111,7 +119,7 @@ bash deploy/install-linux.sh --mode systemd
 ```bash
 sudo ln -sf /etc/nginx/sites-available/honghong-kitchen /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d <DOMAIN> --non-interactive --agree-tos -m <USER_EMAIL>
+sudo certbot --nginx -d "${DOMAIN:?请先设置域名}" -m "${USER_EMAIL:?请先设置证书联系邮箱}"
 ```
 
 ---
@@ -121,11 +129,7 @@ sudo certbot --nginx -d <DOMAIN> --non-interactive --agree-tos -m <USER_EMAIL>
 1. **防火墙放行**（以 `ufw` 为例，切勿关闭 SSH 22 端口）：
    * 配了域名 HTTPS：`sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`
    * 仅 IP 临时访问：`sudo ufw allow 3000/tcp`
-2. **每日自动备份 `./data`**（建议写入 root/用户 crontab，保留 14 天）：
-```bash
-sudo mkdir -p /var/backups/honghong-kitchen
-(crontab -l 2>/dev/null | grep -v honghong-kitchen; echo '30 3 * * * tar -czf /var/backups/honghong-kitchen/data-$(date +\%F).tar.gz -C /opt/HonghongPersonalkitchen-Web data && find /var/backups/honghong-kitchen -name "data-*.tar.gz" -mtime +14 -delete') | crontab -
-```
+2. **数据备份**　核对现有备份任务。将源路径更新为 `/opt/honghong-personal-kitchen/web/data` 及同级 `.env`，自定义存储按实际位置处理。使用 SQLite 一致性备份或停写后完整复制，限制备份访问权限，定期检查能否恢复。详见 [迁移与回退](MIGRATION.md)。
 
 ---
 
@@ -153,9 +157,9 @@ curl -fsS http://127.0.0.1:3000/api/auth/config
 
 | 现象 | 根因 | 处理方式 |
 | :--- | :--- | :--- |
-| `Cannot find package 'node:sqlite'` | Node.js 版本低于 22.5 | 升级至 Node.js 22 LTS 或改用 Docker 部署 |
+| `Cannot find package 'node:sqlite'` | Node.js 版本低于 22.13 | 升级至 Node.js 22 LTS 或改用 Docker 部署 |
 | 上传微信小程序备份 JSON 返回 `413` | Nginx 默认限制请求体 1MB | 在 Nginx `server` 块加 `client_max_body_size 64m;` 并 reload |
-| 容器启动报 `EACCES: permission denied` 写 `/app/data` | 宿主机 `./data` 目录属主为 root | 执行 `sudo chown -R 1000:1000 /opt/HonghongPersonalkitchen-Web/data` |
+| 容器启动报 `EACCES: permission denied` 写 `/app/data` | 宿主机 `./data` 目录属主为 root | 执行 `sudo chown -R 1000:1000 /opt/honghong-personal-kitchen/web/data` |
 | 手机端无法复制买菜清单或无法安装 PWA | 使用了纯 HTTP 而非 HTTPS | 按第 4 节绑定域名并通过 Caddy/Certbot 启用 HTTPS |
 
 ---
@@ -166,4 +170,4 @@ curl -fsS http://127.0.0.1:3000/api/auth/config
 1. **访问地址**（`https://<DOMAIN>` 或 `http://<IP>:3000`）
 2. **家庭注册邀请码**（`FAMILY_INVITE_CODE`）
 3. **微信小程序迁移指引**：在小程序「私厨 → 备份与导入 → 备份到微信（含照片）」导出 `.json` 后，登录网页版进入「私厨 → 备份与导入」上传即可一键还原全部菜谱与照片。
-4. **数据备份路径**：`/opt/HonghongPersonalkitchen-Web/data`（及已配置的定时备份路径）。
+4. **数据备份路径**：`/opt/honghong-personal-kitchen/web/data`（及已配置的定时备份路径）。

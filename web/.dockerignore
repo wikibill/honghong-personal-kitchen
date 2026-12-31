@@ -1,0 +1,12 @@
+.env
+.env.*
+data
+**/data
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/*.log
+**/*.sqlite*
+**/.jwt-secret
+**/.env
+**/.env.*

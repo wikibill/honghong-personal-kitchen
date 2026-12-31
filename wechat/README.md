@@ -1,4 +1,8 @@
-# 鸿鸿小私厨
+# 鸿鸿小私厨 · 微信小程序版
+
+[返回项目首页](../README.md) · [Web 版](../web/README.md)
+
+在微信开发者工具中导入仓库下的 `wechat/`，即包含 `project.config.json` 的目录。下文的所有工程路径均相对于该目录。已有项目请保留原来的本地配置，并核对 AppID 和云环境。
 
 一款基于**新中式极简美学**（宋代宣纸画册 × Apple HIG 极简规范）打造的家庭私房菜微信小程序。
 
@@ -76,4 +80,4 @@ docs/                          中文菜谱批量导入模板
 
 ## 致谢与许可证
 
-本项目基于开源项目 [lazul1te/Xiaoliang_Kitchen](https://github.com/lazul1te/Xiaoliang_Kitchen) 二次设计与重构，遵循 [MIT License](./LICENSE)。
+本项目基于开源项目 [lazul1te/Xiaoliang_Kitchen](https://github.com/lazul1te/Xiaoliang_Kitchen) 二次设计与重构，遵循 [MIT License](../LICENSE)。
